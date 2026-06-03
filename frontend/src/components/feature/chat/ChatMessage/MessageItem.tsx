@@ -11,6 +11,7 @@ import { BsFillCircleFill } from 'react-icons/bs'
 import { MessageReactions } from './MessageReactions'
 import { ImageMessageBlock } from './Renderers/ImageMessage'
 import { FileMessageBlock } from './Renderers/FileMessage'
+import { GroupedAttachmentsGrid } from './Renderers/GroupedAttachmentsGrid'
 import { PollMessageBlock } from './Renderers/PollMessage'
 import { TiptapRenderer } from './Renderers/TiptapRenderer/TiptapRenderer'
 import { QuickActions } from './MessageActions/QuickActions/QuickActions'
@@ -38,6 +39,7 @@ import { BiChat } from 'react-icons/bi'
 
 interface MessageBlockProps {
     message: Message,
+    groupedAttachments?: Message[],
     setDeleteMessage: (message: Message) => void,
     setEditMessage: (message: Message) => void,
     replyToMessage: (message: Message) => void,
@@ -46,10 +48,24 @@ interface MessageBlockProps {
     onAttachDocument: (message: Message) => void,
     isHighlighted?: boolean,
     setReactionMessage: (message: Message) => void,
-    showThreadButton?: boolean
+    showThreadButton?: boolean,
+    onPinMessage?: (message: Message) => void,
+    onUnpinMessage?: (message: Message) => void
 }
 
-export const MessageItem = ({ message, setDeleteMessage, isHighlighted, onReplyMessageClick, setEditMessage, replyToMessage, forwardMessage, onAttachDocument, setReactionMessage, showThreadButton = true }: MessageBlockProps) => {
+export const MessageItem = ({
+    message,
+    groupedAttachments = [],
+    setDeleteMessage,
+    isHighlighted,
+    onReplyMessageClick,
+    setEditMessage,
+    replyToMessage,
+    forwardMessage,
+    onAttachDocument,
+    setReactionMessage,
+    showThreadButton = true
+}: MessageBlockProps) => {
 
     const { name, owner: userID, is_bot_message, bot, creation: timestamp, message_reactions, is_continuation, linked_message, replied_message_details } = message
 
@@ -212,10 +228,28 @@ export const MessageItem = ({ message, setDeleteMessage, isHighlighted, onReplyM
 
                                     { /* Show message according to type */}
 
-                                    <MessageContent
-                                        message={message}
-                                        user={user}
-                                    />
+{groupedAttachments.length > 0 ? (
+    <Box className="flex flex-col gap-1 w-full max-w-full">
+        <GroupedAttachmentsGrid attachments={groupedAttachments} user={user} />
+        {message.text && (
+            <TiptapRenderer
+                message={{
+                    ...message,
+                    message_type: 'Text'
+                }}
+                user={user}
+                showLinkPreview={
+                    message.hide_link_preview ? false : true
+                }
+            />
+        )}
+    </Box>
+) : (
+    <MessageContent
+        message={message}
+        user={user}
+    />
+)}
 
                                     {message.link_doctype && message.link_document && <Box className={clsx(message.is_continuation ? 'ml-0.5' : '-ml-0.5')}>
                                         <DoctypeLinkRenderer doctype={message.link_doctype} docname={message.link_document} />

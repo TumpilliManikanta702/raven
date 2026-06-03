@@ -1,10 +1,10 @@
 import { useCurrentEditor } from '@tiptap/react'
-import { BiAt, BiHash, BiSmile, BiPaperclip, BiSolidSend, BiChevronDown, BiBellOff } from 'react-icons/bi'
+import { BiAt, BiHash, BiSmile, BiPaperclip, BiSolidSend, BiChevronDown, BiBellOff, BiMicrophone } from 'react-icons/bi'
 import { DEFAULT_BUTTON_STYLE, ICON_PROPS } from './ToolPanel'
 import { ToolbarFileProps } from './Tiptap'
 import { Dialog, DropdownMenu, Flex, FlexProps, IconButton, Inset, Popover, Separator } from '@radix-ui/themes'
 import { Loader } from '@/components/common/Loader'
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useState, useRef } from 'react'
 import { HiOutlineGif } from "react-icons/hi2";
 import { IconButtonProps } from '@radix-ui/themes/dist/cjs/components/icon-button'
 import { useBoolean } from '@/hooks/useBoolean'
@@ -56,10 +56,77 @@ export const RightToolbarButtons = ({ fileProps, channelID, isEdit, ...sendProps
                 <EmojiPickerButton />
                 <GIFPickerButton />
                 {fileProps && <FilePickerButton fileProps={fileProps} />}
+                <VoiceNoteButton fileProps={fileProps} />
             </Flex>
             <Separator orientation='vertical' />
             <SendButton {...sendProps} />
         </Flex >
+    )
+}
+
+const VoiceNoteButton = ({ fileProps }: { fileProps?: ToolbarFileProps }) => {
+    const [isRecording, setIsRecording] = useState(false)
+    const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+    const chunksRef = useRef<BlobPart[]>([])
+
+    const startRecording = async () => {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+            const mediaRecorder = new MediaRecorder(stream)
+            mediaRecorderRef.current = mediaRecorder
+            chunksRef.current = []
+
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data.size > 0) {
+                    chunksRef.current.push(e.data)
+                }
+            }
+
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(chunksRef.current, { type: 'audio/webm' })
+                const file = new File([blob], `VoiceNote_${new Date().getTime()}.webm`, { type: 'audio/webm' })
+                
+                if (fileProps?.addFile) {
+                    fileProps.addFile(file as any)
+                }
+                
+                stream.getTracks().forEach(track => track.stop())
+            }
+
+            mediaRecorder.start()
+            setIsRecording(true)
+        } catch (err) {
+            console.error('Error accessing microphone', err)
+        }
+    }
+
+    const stopRecording = () => {
+        if (mediaRecorderRef.current && isRecording) {
+            mediaRecorderRef.current.stop()
+            setIsRecording(false)
+        }
+    }
+
+    const toggleRecording = () => {
+        if (isRecording) {
+            stopRecording()
+        } else {
+            startRecording()
+        }
+    }
+
+    return (
+        <IconButton
+            size='1'
+            variant='ghost'
+            color={isRecording ? 'red' : 'gray'}
+            className={DEFAULT_BUTTON_STYLE}
+            disabled={!fileProps}
+            onClick={toggleRecording}
+            title={isRecording ? 'Stop recording' : 'Start voice note'}
+            aria-label={"voice note"}>
+            <BiMicrophone {...ICON_PROPS} className={isRecording ? 'animate-pulse text-red-500' : ''} />
+        </IconButton>
     )
 }
 
@@ -196,6 +263,7 @@ const FilePickerButton = ({ fileProps }: { fileProps: ToolbarFileProps }) => {
         <BiPaperclip {...ICON_PROPS} />
     </IconButton>
 }
+
 
 interface SendButtonProps extends IconButtonProps {
     sendMessage: RightToolbarButtonsProps['sendMessage'],

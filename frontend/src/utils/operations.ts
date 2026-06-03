@@ -163,3 +163,14 @@ export const formatBytes = (bytes: number, decimals = 2) => {
 export const replaceCurrentUserFromDMChannelName = (channelName: string, currentUser: string) => {
     return channelName.replace(currentUser, '').replace(' _ ', '')
 }
+
+/**
+ * Function to check if a file is a voice note
+ * @param filename name of the file
+ * @returns boolean
+ */
+export const isVoiceNoteFile = (filename: string) => {
+    if (!filename) return false;
+    const lower = filename.toLowerCase();
+    return lower.includes('voice note') || lower.includes('voicenote');
+}

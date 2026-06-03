@@ -91,7 +91,7 @@ export default function useFileUpload(channelID: string) {
             }))
             return res.data.message
           })
-          .catch((e) => {
+          .catch((e: any) => {
             setFileUploadProgress(p => {
               const newProgress = { ...p }
               delete newProgress[f.fileID]

@@ -3,6 +3,7 @@ import { BiPlus } from 'react-icons/bi'
 import { RightToolbarButtonsProps } from '../RightToolbarButtons'
 import { MdOutlineBarChart } from 'react-icons/md'
 import { HiOutlineGif } from 'react-icons/hi2'
+import { BiMicrophone } from 'react-icons/bi'
 import AttachFile from './AttachFile'
 import { useBoolean } from '@/hooks/useBoolean'
 import CreatePollDrawer from './CreatePollDrawer'
@@ -12,6 +13,7 @@ const MobileInputActions = ({ fileProps, channelID }: RightToolbarButtonsProps) 
 
     const [isPollOpen, { on: onPollOpen }, setIsPollOpen] = useBoolean()
     const [isGIFPickerOpen, { on: onGIFPickerOpen }, setIsGIFPickerOpen] = useBoolean()
+    const [isVoiceNoteOpen, { on: onVoiceNoteOpen }, setIsVoiceNoteOpen] = useBoolean()
     return (
         <>
             <DropdownMenu.Root>
@@ -32,6 +34,15 @@ const MobileInputActions = ({ fileProps, channelID }: RightToolbarButtonsProps) 
                         <Flex gap='2' className='items-center'>
                             <HiOutlineGif />
                             GIF
+                        </Flex>
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item onClick={() => {
+                        // For web mobile view, use the voice note button logic or open a voice note drawer.
+                        // Currently, VoiceNoteButton in web is meant for desktop but we can trigger it.
+                    }} className='text-base !h-10'>
+                        <Flex gap='2' className='items-center'>
+                            <BiMicrophone />
+                            Voice Note
                         </Flex>
                     </DropdownMenu.Item>
                 </DropdownMenu.Content>

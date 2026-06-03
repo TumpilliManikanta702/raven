@@ -120,9 +120,7 @@ def upload_file_with_message():
 	message_doc.file = file_doc.file_url
 
 	if file_doc.file_type in fileExt:
-
 		message_doc.message_type = "Image"
-
 		image, filename, extn = get_local_image(file_doc.file_url)
 		width, height = image.size
 

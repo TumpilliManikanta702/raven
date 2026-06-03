@@ -15,6 +15,7 @@ import useSiteContext from "@hooks/useSiteContext"
 import { useColorScheme } from "@hooks/useColorScheme"
 import CameraButton from "@components/common/Buttons/CameraButton"
 import VideoButton from "@components/common/Buttons/VideoButton"
+import VoiceNoteButton from "@components/common/Buttons/VoiceNoteButton"
 
 const AdditionalInputs = ({ channelID, onMessageContentSend }: { channelID: string, onMessageContentSend: (content: string) => void }) => {
 
@@ -72,6 +73,7 @@ const AdditionalInputsSheetContent = ({ bottomSheetRef, channelID, onMessageCont
                 <ImagePickerButton onPick={handlePick} isLarge />
                 <CameraButton onPick={handlePick} />
                 <VideoButton onPick={handlePick} />
+                <VoiceNoteButton onPick={handlePick} />
             </View>
             <View className='flex flex-col gap-0'>
                 <FilePickerButton onPick={handlePick} />

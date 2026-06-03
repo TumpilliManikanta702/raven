@@ -8,6 +8,7 @@ import { forwardRef, MutableRefObject, useEffect, useImperativeHandle } from 're
 import { Loader } from '@/components/common/Loader'
 import ChatStreamLoader from './ChatStreamLoader'
 import clsx from 'clsx'
+import { getFileName, isVoiceNoteFile } from '@/utils/operations'
 import { DateSeparator } from '@/components/layout/Divider/DateSeparator'
 import { useInView } from 'react-intersection-observer'
 import { Button } from '@radix-ui/themes'
@@ -70,10 +71,84 @@ type Props = {
     showThreadButton?: boolean,
     scrollRef: MutableRefObject<HTMLDivElement | null>,
     pinnedMessagesString?: string,
-    onModalClose?: () => void
+    onModalClose?: () => void,
+    isChannelReadOnly?: boolean
 }
 
-const ChatStream = forwardRef(({ channelID, replyToMessage, showThreadButton = true, pinnedMessagesString, scrollRef, onModalClose }: Props, ref) => {
+const groupAttachmentMessages = (messages: any[]) => {
+    const grouped: any[] = []
+
+    let currentGroup: any = null
+
+    messages.forEach((message) => {
+        const fileLabel = message.file ? getFileName(message.file) : '';
+        const isVoice = message.message_type === 'File' && isVoiceNoteFile(fileLabel);
+
+        if (
+            (message.message_type === 'Image' ||
+            message.message_type === 'File') && !isVoice
+        ) {
+
+            // Group if same owner and consecutive attachments are within 15 seconds (15000ms)
+            const isSameOwner = currentGroup && currentGroup.owner === message.owner;
+            
+            let timeDiff = 0;
+            if (currentGroup && message.creation && currentGroup.groupedAttachments.length > 0) {
+                const lastAttachment = currentGroup.groupedAttachments[currentGroup.groupedAttachments.length - 1];
+                if (lastAttachment.creation) {
+                    const msgTime = new Date(message.creation.replace(' ', 'T')).getTime();
+                    const lastGrpTime = new Date(lastAttachment.creation.replace(' ', 'T')).getTime();
+                    timeDiff = Math.abs(msgTime - lastGrpTime);
+                }
+            }
+
+            if (isSameOwner && !isNaN(timeDiff) && timeDiff < 15000) {
+                // If both have captions and they are different, do not group them
+                if (message.text && currentGroup.text && message.text !== currentGroup.text) {
+                    currentGroup = {
+                        ...message,
+                        groupedAttachments: [message]
+                    }
+                    grouped.push(currentGroup)
+                } else {
+                    currentGroup.groupedAttachments.push(message)
+                    
+                    // If a subsequent attachment has the caption, use it for the group
+                    if (message.text && !currentGroup.text) {
+                        currentGroup.text = message.text;
+                        currentGroup.content = message.content;
+                    }
+                }
+            } else {
+
+                currentGroup = {
+                    ...message,
+                    groupedAttachments: [message]
+                }
+
+                grouped.push(currentGroup)
+            }
+
+        } else if (
+            message.message_type === 'Text' &&
+            currentGroup &&
+            currentGroup.owner === message.owner
+        ) {
+
+            currentGroup.content = message.content
+            currentGroup.text = message.text
+
+        } else {
+
+            currentGroup = null
+            grouped.push(message)
+        }
+    })
+
+    return grouped
+}
+
+const ChatStream = forwardRef(({ channelID, replyToMessage, showThreadButton = true, pinnedMessagesString, scrollRef, onModalClose, isChannelReadOnly = false }: Props, ref) => {
 
     const { messages, hasOlderMessages, loadOlderMessages, goToLatestMessages, hasNewMessages, error, loadNewerMessages, isLoading, highlightedMessage, scrollToMessage } = useChatStream(channelID, scrollRef, pinnedMessagesString)
     const { setDeleteMessage, ...deleteProps } = useDeleteMessage(onModalClose)
@@ -163,7 +238,7 @@ const ChatStream = forwardRef(({ channelID, replyToMessage, showThreadButton = t
             {isLoading && <ChatStreamLoader />}
             {error && <ErrorBanner error={error} />}
             <div className={clsx('flex flex-col pb-4 z-50 transition-opacity duration-400 ease-ease-out-cubic', isLoading ? 'opacity-0' : 'opacity-100')}>
-                {messages?.map(message => {
+                {groupAttachmentMessages(messages ?? [])?.map(message => {
                     if (message.message_type === 'date') {
                         return <DateSeparator key={`date-${message.creation}`} id={`date-${message.creation}`} className='p-2 z-10 relative'>
                             {message.creation}
@@ -171,22 +246,39 @@ const ChatStream = forwardRef(({ channelID, replyToMessage, showThreadButton = t
                     } else if (message.message_type === 'System') {
                         return <SystemMessageBlock key={`${message.name}_${message.modified}`} message={message} />
                     } else {
-                        return <div key={`${message.name}_${message.modified}`} id={`message-${message.name}`}>
-                            <div className="w-full overflow-x-clip overflow-y-visible text-ellipsis">
-                                <MessageItem
-                                    message={message}
-                                    isHighlighted={highlightedMessage === message.name}
-                                    onReplyMessageClick={onReplyMessageClick}
-                                    setEditMessage={setEditMessage}
-                                    replyToMessage={replyToMessage}
-                                    forwardMessage={setForwardMessage}
-                                    showThreadButton={showThreadButton}
-                                    onAttachDocument={setAttachDocument}
-                                    setDeleteMessage={setDeleteMessage}
-                                    setReactionMessage={setReactionMessage}
-                                />
+                        if (
+                            message.groupedAttachments &&
+                            message.groupedAttachments.length > 0
+                        ) {
+                            const firstAttachment = message.groupedAttachments[0]
+
+                            if (message.name !== firstAttachment.name) {
+                                return null
+                            }
+                        }
+                        return (
+                            <div
+                                key={`${message.name}_${message.modified}`}
+                                id={`message-${message.name}`}
+                            >
+                                <div className="w-full overflow-x-clip overflow-y-visible text-ellipsis">
+                                    <MessageItem
+                                        message={message}
+                                        groupedAttachments={message.groupedAttachments || []}
+                                        isHighlighted={highlightedMessage === message.name}
+                                        onReplyMessageClick={onReplyMessageClick}
+                                        setEditMessage={setEditMessage}
+                                        replyToMessage={replyToMessage}
+                                        forwardMessage={setForwardMessage}
+                                        showThreadButton={showThreadButton}
+                                        onAttachDocument={setAttachDocument}
+                                        setDeleteMessage={setDeleteMessage}
+                                        setReactionMessage={setReactionMessage}
+                                        isChannelReadOnly={isChannelReadOnly}
+                                    />
+                                </div>
                             </div>
-                        </div>
+                        )
                     }
                 }
                 )}
